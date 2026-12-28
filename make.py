@@ -1,13 +1,18 @@
 import sys,subprocess,numpy as np,soundfile as sf,math,json
 from multiprocessing import Pool
 from PIL import Image,ImageDraw,ImageFont
-from content import S
-SP="/tmp/claude-0/s/989815396627/scratchpad/"
+# usage: python make.py videos/YYYY-MM-DD [tts] [stills] [check] [render] [finish]
+import os
+HERE=os.path.dirname(os.path.abspath(__file__))
+OUT=os.path.abspath(sys.argv[1])+"/";sys.path.insert(0,OUT)
+from content import S,THUMB
+SP=OUT+".work/";MODELS=HERE+"/.models/"
+os.makedirs(SP,exist_ok=True)
 W,H,FPS=1920,1080,30
 SR=24000
 def tts():
     import sherpa_onnx as s
-    d=SP+"en/kokoro-en-v0_19/"
+    d=MODELS+"kokoro-en-v0_19/"
     t=s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(kokoro=s.OfflineTtsKokoroModelConfig(model=d+"model.onnx",voices=d+"voices.bin",tokens=d+"tokens.txt",data_dir=d+"espeak-ng-data"),num_threads=4)))
     out=[];T=0;audio=[];
     for sc in S:
@@ -61,8 +66,8 @@ def visual(d,v,ac,t):
     elif k=="bars":
         d.text((X0,190),v[1],font=f(32,"Medium"),fill=mix(MU,a))
         for i,(l,val,s) in enumerate(v[2]):
-            q=ease((t-1.2-i*.6)/1);x=X0+i*270;h=int(420*val/121.6*q)
-            d.rounded_rectangle((x,730-h,x+200,730),10,fill=ac if i==1 else mix(ac,.45))
+            q=ease((t-1.2-i*.6)/1);x=X0+i*270;h=int(420*val/max(z[1] for z in v[2])*q)
+            d.rounded_rectangle((x,730-h,x+200,730),10,fill=ac if val==max(z[1] for z in v[2]) else mix(ac,.45))
             if q>.05:
                 d.text((x+100,715-h),s,font=f(48),fill=mix(WH,q),anchor="ms")
                 d.text((x+100,750),l,font=f(30,"Medium"),fill=mix(MU,q),anchor="mt")
@@ -82,6 +87,7 @@ def visual(d,v,ac,t):
             d.text((x,575 if n>1 else 300),s,font=f(44,"Medium"),fill=mix(WH,q),anchor="mm")
         d.text((cx,700),v[2],font=f(36,"SemiBold"),fill=mix(WH if n==1 else MU,ease((t-2.6)/.8)),anchor="mm")
     elif k=="split":
+        n1,n2=v[2] if len(v)>2 else ("Dem","Rep")
         for i,(l,x,y) in enumerate(v[1]):
             q=ease((t-1.2-i*.8)/1.2);yy=280+i*250;w=X1-X0
             d.text((X0,yy-75),l,font=f(44),fill=mix(WH,a))
@@ -89,8 +95,16 @@ def visual(d,v,ac,t):
             d.rectangle((X0,yy,X0+int(m*q),yy+90),fill=(74,134,232))
             d.rectangle((X1-int((w-m-6)*q),yy,X1,yy+90),fill=(214,72,72))
             if q>.6:
-                d.text((X0+20,yy+45),f"Dem {x}",font=f(42),fill=WH,anchor="lm")
-                d.text((X1-20,yy+45),f"Rep {y}",font=f(42),fill=WH,anchor="rm")
+                d.text((X0+20,yy+45),f"{n1} {x}",font=f(42),fill=WH,anchor="lm")
+                d.text((X1-20,yy+45),f"{n2} {y}",font=f(42),fill=WH,anchor="rm")
+    elif k=="facts":
+        y=230
+        for i,s in enumerate(v[1]):
+            q=ease((t-1.2-i*1.2)/.7)
+            d.rounded_rectangle((X0,y+4,X0+10,y+52*len(wrap(d,s,f(44,"SemiBold"),740))),5,fill=mix(ac,q))
+            for l in wrap(d,s,f(44,"SemiBold"),740):
+                d.text((X0+45,y),l,font=f(44,"SemiBold"),fill=mix(WH,q));y+=56
+            y+=44
     elif k=="score":
         d.text((cx,230),v[5],font=f(38,"Medium"),fill=mix(MU,a),anchor="mm")
         for x,n,s,c in((cx-210,v[1],v[2],ac),(cx+210,v[3],v[4],WH)):
@@ -131,10 +145,26 @@ def seg(i):
 if __name__=="__main__":
     if "tts" in sys.argv:tts()
     if "stills" in sys.argv:
-        T=json.load(open(SP+"t.json"));sh=Image.new("RGB",(1920,1440))
-        for i in range(12):sh.paste(frame(i,T,T[i][1]-T[i][0]-1.0).resize((640,360)),((i%3)*640,(i//3)*360))
+        T=json.load(open(SP+"t.json"));sh=Image.new("RGB",(1920,360*math.ceil(len(S)/3)))
+        for i in range(len(S)):sh.paste(frame(i,T,T[i][1]-T[i][0]-1.0).resize((640,360)),((i%3)*640,(i//3)*360))
         sh.save(SP+"sheet.png")
     if "render" in sys.argv:
         with Pool(4) as p:p.map(seg,range(len(S)),chunksize=1)
         open(SP+"l.txt","w").write("".join(f"file '{SP}s{i:02}.mp4'\n" for i in range(len(S))))
-        subprocess.check_call(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",SP+"l.txt","-i",SP+"mix.wav","-c:v","copy","-af","loudnorm=I=-15:TP=-1.5","-ar","48000","-c:a","aac","-b:a","192k","-movflags","+faststart","video.mp4"])
+        subprocess.check_call(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",SP+"l.txt","-i",SP+"mix.wav","-c:v","copy","-af","loudnorm=I=-15:TP=-1.5","-ar","48000","-c:a","aac","-b:a","192k","-movflags","+faststart",OUT+"video.mp4"])
+    if "check" in sys.argv:
+        import sherpa_onnx as s
+        d=MODELS+"sherpa-onnx-whisper-base.en/base.en-"
+        r=s.OfflineRecognizer.from_whisper(encoder=d+"encoder.int8.onnx",decoder=d+"decoder.int8.onnx",tokens=d+"tokens.txt",num_threads=4)
+        x,sr=sf.read(SP+"voice.wav",dtype="float32")
+        for a,b,c in json.load(open(SP+"t.json")):
+            q=r.create_stream();q.accept_waveform(sr,x[int(a*sr):int(b*sr)]);r.decode_stream(q);print(q.result.text)
+    if "finish" in sys.argv:
+        im=bgimg((255,196,61));d=ImageDraw.Draw(im)
+        for y,t,sz,c in zip((130,330,690),THUMB,(170,290,200),(WH,(255,196,61),WH)):
+            d.text((100,y),t,font=fit(d,t,sz,1720),fill=c)
+        im.resize((1280,720)).save(OUT+"thumbnail.png")
+        L=[]
+        for i,((a,b,c),q) in enumerate(zip(json.load(open(SP+"t.json")),S)):
+            L.append(f"{int(a)//60}:{int(a)%60:02} "+(f"#{q[0]} {q[1]}" if q[0] else ("Intro" if i==0 else "Your turn")))
+        p=OUT+"description.txt";x=open(p).read().replace("@@CHAPTERS@@","\n".join(L));open(p,"w").write(x);print(x)

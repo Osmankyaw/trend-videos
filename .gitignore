@@ -1,0 +1,4 @@
+.models/
+.venv/
+.work/
+__pycache__/

@@ -53,3 +53,4 @@ S=[
  ("Which of these did you search for? Tell us in the comments.",None),
  ("And subscribe for more stories behind the searches.",None)],("intro",)),
 ]
+THUMB=("WHAT AMERICA","GOOGLED","2026 TOP 10")
