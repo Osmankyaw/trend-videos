@@ -67,12 +67,12 @@ def visual(d,v,ac,t):
         d.text((X0,190),v[1],font=f(32,"Medium"),fill=mix(MU,a))
         for i,(l,val,s) in enumerate(v[2]):
             q=ease((t-1.2-i*.6)/1);x=X0+i*270;h=int(420*val/max(z[1] for z in v[2])*q)
-            d.rounded_rectangle((x,730-h,x+200,730),10,fill=ac if val==max(z[1] for z in v[2]) else mix(ac,.45))
+            d.rounded_rectangle((x,730-h,x+200,730),10,fill=ac if (i==v[3] if len(v)>3 else val==max(z[1] for z in v[2])) else mix(ac,.45))
             if q>.05:
                 d.text((x+100,715-h),s,font=f(48),fill=mix(WH,q),anchor="ms")
                 d.text((x+100,750),l,font=f(30,"Medium"),fill=mix(MU,q),anchor="mt")
     elif k=="timeline":
-        d.line((X0+20,230,X0+20,230+int(480*ease((t-1)/5))),fill=mix(ac,.5),width=6)
+        d.line((X0+20,230,X0+20,230+int(160*(len(v[1])-1)*ease((t-1)/5))),fill=mix(ac,.5),width=6)
         for i,(l,s) in enumerate(v[1]):
             q=ease((t-1.5-i*1.7)/.6);y=230+i*160
             if q>0:
@@ -130,7 +130,7 @@ def frame(i,T,t):
     for s,q,c in caps:
         if s-.1<=g<q+.25:
             L=wrap(d,c,f(42,"SemiBold"),1560)
-            if len(L)>1:L=wrap(d,c,f(42,"SemiBold"),d.textlength(c,font=f(42,"SemiBold"))/2+90)
+            if len(L)>1:L=wrap(d,c,f(42,"SemiBold"),d.textlength(c,font=f(42,"SemiBold"))/2+170)
             y=950-(len(L)-1)*28
             for l in L:d.text((W//2,y),l,font=f(42,"SemiBold"),fill=WH,anchor="mm");y+=56
     d.rectangle((0,H-10,int(W*g/T[-1][1]),H),fill=ac)
