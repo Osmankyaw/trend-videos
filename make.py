@@ -1,0 +1,140 @@
+import sys,subprocess,numpy as np,soundfile as sf,math,json
+from multiprocessing import Pool
+from PIL import Image,ImageDraw,ImageFont
+from content import S
+SP="/tmp/claude-0/s/989815396627/scratchpad/"
+W,H,FPS=1920,1080,30
+SR=24000
+def tts():
+    import sherpa_onnx as s
+    d=SP+"en/kokoro-en-v0_19/"
+    t=s.OfflineTts(s.OfflineTtsConfig(model=s.OfflineTtsModelConfig(kokoro=s.OfflineTtsKokoroModelConfig(model=d+"model.onnx",voices=d+"voices.bin",tokens=d+"tokens.txt",data_dir=d+"espeak-ng-data"),num_threads=4)))
+    out=[];T=0;audio=[];
+    for sc in S:
+        st=T;audio.append(np.zeros(int(.5*SR)));T+=.5;caps=[]
+        for cap,sp in sc[4]:
+            a=t.generate(sp or cap,sid=1,speed=1.0);x=np.array(a.samples);assert a.sample_rate==SR
+            caps.append((T,T+len(x)/SR,cap));audio+= [x,np.zeros(int(.3*SR))];T+=len(x)/SR+int(.3*SR)/SR
+        audio.append(np.zeros(int(.6*SR)));T+=.6
+        out.append((st,T,caps))
+    v=np.concatenate(audio);v=v/np.abs(v).max()*.85
+    n=len(v);tt=np.arange(n)/SR;m=np.zeros(n)
+    ch=[[110,220,261.6,329.6],[87.3,174.6,220,261.6],[130.8,196,261.6,329.6],[98,196,246.9,293.7]]
+    L=6
+    for k in range(int(tt[-1]/L)+1):
+        a=max(0,int((k*L-1)*SR));b=min(n,int(((k+1)*L+1)*SR));q=tt[a:b]-k*L
+        e=np.clip((q+1)/2,0,1)*np.clip((L+1-q)/2,0,1)
+        for f in ch[k%4]:m[a:b]+=e*(np.sin(2*np.pi*f*q)+.5*np.sin(2*np.pi*f*1.003*q)+.2*np.sin(4*np.pi*f*q))
+    m=m/np.abs(m).max()*.07*np.clip(tt/2,0,1)*np.clip((tt[-1]-tt)/3,0,1)
+    sf.write(SP+"mix.wav",np.clip(v+m,-1,1),SR);sf.write(SP+"voice.wav",v,SR)
+    json.dump(out,open(SP+"t.json","w"));print("duration",T)
+def F(sz,b="Bold"):return ImageFont.truetype(f"/usr/share/fonts/opentype/inter/Inter-{b}.otf",sz)
+_c={}
+def f(sz,b="Bold"):
+    if (sz,b) not in _c:_c[sz,b]=F(sz,b)
+    return _c[sz,b]
+def ease(x):x=min(1,max(0,x));return 1-(1-x)**3
+BG=(14,17,28);WH=(245,246,250);MU=(160,167,186)
+def mix(c,a,b=BG):return tuple(int(b[i]+(c[i]-b[i])*a) for i in range(3))
+def bgimg(ac):
+    y,x=np.mgrid[0:H,0:W];g=np.exp(-(((x-1500)/900)**2+((y-250)/700)**2))[...,None]*.2
+    return Image.fromarray((np.array(BG)*(1-g)+np.array(ac)*g).astype('uint8'))
+_b={}
+def wrap(d,t,ft,w):
+    L=[""]
+    for q in t.split():
+        c=(L[-1]+" "+q).strip()
+        if d.textlength(c,font=ft)<=w:L[-1]=c
+        else:L.append(q)
+    return L
+def fit(d,t,sz,w,b="ExtraBold"):
+    while d.textlength(t,font=f(sz,b))>w:sz-=4
+    return f(sz,b)
+def visual(d,v,ac,t):
+    k=v[0];X0,X1=1010,1800;cx=(X0+X1)//2
+    p=ease((t-1.2)/1.0);a=min(1,max(0,(t-1.0)/.5))
+    if k=="years":
+        d.text((cx-190,450),v[1],font=f(120),fill=mix(WH,a),anchor="mm")
+        d.text((cx+190+20,450),v[2],font=f(120),fill=mix(WH,ease((t-1.8)/.8)),anchor="mm")
+        d.line((cx-14,450,cx+34,450),fill=mix(MU,a),width=8)
+        d.line((cx-190,560,cx-190+int(400*p),560),fill=mix(ac,a),width=8)
+    elif k=="bars":
+        d.text((X0,190),v[1],font=f(32,"Medium"),fill=mix(MU,a))
+        for i,(l,val,s) in enumerate(v[2]):
+            q=ease((t-1.2-i*.6)/1);x=X0+i*270;h=int(420*val/121.6*q)
+            d.rounded_rectangle((x,730-h,x+200,730),10,fill=ac if i==1 else mix(ac,.45))
+            if q>.05:
+                d.text((x+100,715-h),s,font=f(48),fill=mix(WH,q),anchor="ms")
+                d.text((x+100,750),l,font=f(30,"Medium"),fill=mix(MU,q),anchor="mt")
+    elif k=="timeline":
+        d.line((X0+20,230,X0+20,230+int(480*ease((t-1)/5))),fill=mix(ac,.5),width=6)
+        for i,(l,s) in enumerate(v[1]):
+            q=ease((t-1.5-i*1.7)/.6);y=230+i*160
+            if q>0:
+                d.ellipse((X0+4,y-16,X0+36,y+16),fill=mix(ac,q))
+                d.text((X0+80,y-8),l,font=f(50),fill=mix(WH,q),anchor="ls" if 0 else "lm")
+                d.text((X0+80,y+44),s,font=f(36,"Medium"),fill=mix(MU,q),anchor="lm")
+    elif k=="stats":
+        n=len(v[1])
+        for i,(b,s) in enumerate(v[1]):
+            q=ease((t-1.2-i*.7)/.8);x=cx+(i-(n-1)/2)*380
+            d.text((x,430),b,font=f(200 if n>1 else 170,"ExtraBold"),fill=mix(ac,q),anchor="mm")
+            d.text((x,575 if n>1 else 300),s,font=f(44,"Medium"),fill=mix(WH,q),anchor="mm")
+        d.text((cx,700),v[2],font=f(36,"SemiBold"),fill=mix(WH if n==1 else MU,ease((t-2.6)/.8)),anchor="mm")
+    elif k=="split":
+        for i,(l,x,y) in enumerate(v[1]):
+            q=ease((t-1.2-i*.8)/1.2);yy=280+i*250;w=X1-X0
+            d.text((X0,yy-75),l,font=f(44),fill=mix(WH,a))
+            m=int(w*x/(x+y))
+            d.rectangle((X0,yy,X0+int(m*q),yy+90),fill=(74,134,232))
+            d.rectangle((X1-int((w-m-6)*q),yy,X1,yy+90),fill=(214,72,72))
+            if q>.6:
+                d.text((X0+20,yy+45),f"Dem {x}",font=f(42),fill=WH,anchor="lm")
+                d.text((X1-20,yy+45),f"Rep {y}",font=f(42),fill=WH,anchor="rm")
+    elif k=="score":
+        d.text((cx,230),v[5],font=f(38,"Medium"),fill=mix(MU,a),anchor="mm")
+        for x,n,s,c in((cx-210,v[1],v[2],ac),(cx+210,v[3],v[4],WH)):
+            d.text((x,320),n,font=f(56),fill=mix(WH,a),anchor="mm")
+            d.text((x,520),s,font=f(280,"ExtraBold"),fill=mix(c,p),anchor="mm")
+        d.line((cx-28,520,cx+28,520),fill=mix(MU,a),width=10)
+def frame(i,T,t):
+    rk,ti,sub,ac,_,v=S[i];st,en,caps=T[i]
+    if i not in _b:_b[i]=bgimg(ac)
+    im=_b[i].copy();d=ImageDraw.Draw(im);e=ease(t/.7);dx=int((1-e)*-80);a=min(1,t/.4)
+    if rk:
+        d.text((120+dx,150),f"#{rk}",font=f(260,"ExtraBold"),fill=mix(ac,a))
+        L=wrap(d,ti,f(96,"ExtraBold"),800);y=490
+        for l in L:d.text((120+dx,y),l,font=f(96,"ExtraBold"),fill=mix(WH,a));y+=108
+        d.text((120+dx,y+20),sub,font=f(42,"Medium"),fill=mix(MU,ease((t-.4)/.6)))
+        visual(d,v,ac,t)
+    else:
+        L=wrap(d,ti,f(150,"ExtraBold"),1500);y=250
+        for l in L:d.text((120+dx,y),l,font=f(150,"ExtraBold"),fill=mix(WH,a));y+=170
+        d.rectangle((120,y+30,120+int(300*e),y+42),fill=ac)
+        d.text((120+dx,y+75),sub,font=f(56,"Medium"),fill=mix(ac,ease((t-.4)/.6)))
+    g=st+t
+    for s,q,c in caps:
+        if s-.1<=g<q+.25:
+            L=wrap(d,c,f(42,"SemiBold"),1560)
+            if len(L)>1:L=wrap(d,c,f(42,"SemiBold"),d.textlength(c,font=f(42,"SemiBold"))/2+90)
+            y=950-(len(L)-1)*28
+            for l in L:d.text((W//2,y),l,font=f(42,"SemiBold"),fill=WH,anchor="mm");y+=56
+    d.rectangle((0,H-10,int(W*g/T[-1][1]),H),fill=ac)
+    fd=min(1,(en-g)/.25)
+    if fd<1:im=Image.blend(Image.new("RGB",(W,H),BG),im,max(0,fd))
+    return im
+def seg(i):
+    T=json.load(open(SP+"t.json"));a=round(T[i][0]*FPS);b=round(T[i][1]*FPS)
+    p=subprocess.Popen(["ffmpeg","-y","-loglevel","error","-f","rawvideo","-pix_fmt","rgb24","-s",f"{W}x{H}","-r",str(FPS),"-i","-","-c:v","libx264","-preset","veryfast","-crf","18","-pix_fmt","yuv420p","-threads","1",f"{SP}s{i:02}.mp4"],stdin=subprocess.PIPE)
+    for n in range(a,b):p.stdin.write(frame(i,T,n/FPS-T[i][0]).tobytes())
+    p.stdin.close();assert p.wait()==0
+if __name__=="__main__":
+    if "tts" in sys.argv:tts()
+    if "stills" in sys.argv:
+        T=json.load(open(SP+"t.json"));sh=Image.new("RGB",(1920,1440))
+        for i in range(12):sh.paste(frame(i,T,T[i][1]-T[i][0]-1.0).resize((640,360)),((i%3)*640,(i//3)*360))
+        sh.save(SP+"sheet.png")
+    if "render" in sys.argv:
+        with Pool(4) as p:p.map(seg,range(len(S)),chunksize=1)
+        open(SP+"l.txt","w").write("".join(f"file '{SP}s{i:02}.mp4'\n" for i in range(len(S))))
+        subprocess.check_call(["ffmpeg","-y","-loglevel","error","-f","concat","-safe","0","-i",SP+"l.txt","-i",SP+"mix.wav","-c:v","copy","-af","loudnorm=I=-15:TP=-1.5","-ar","48000","-c:a","aac","-b:a","192k","-movflags","+faststart","video.mp4"])
