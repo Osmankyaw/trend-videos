@@ -1,0 +1,44 @@
+1
+00:00:00,500 --> 00:00:04,176
+Uyarı. Çekirdek ihlali. Çöküşe dört dakika.
+
+2
+00:00:04,226 --> 00:00:07,160
+Evelyn. Aç gözlerini. Bana bak!
+
+3
+00:00:07,891 --> 00:00:09,427
+Clark... Nefes alamıyorum.
+
+4
+00:00:10,183 --> 00:00:13,469
+Tek bir kapsül kaldı. Clark, sadece iki koltuğu var.
+
+5
+00:00:14,219 --> 00:00:16,290
+Biliyorum. Onu ben tasarladım.
+
+6
+00:00:17,058 --> 00:00:21,123
+Üç vuruş, Evelyn. Her gece olduğu gibi. Evdeyim demek.
+
+7
+00:00:21,173 --> 00:00:23,278
+Sen de hemen arkamızdasın Clark... değil mi?
+
+8
+00:00:24,558 --> 00:00:29,259
+Otomatik ayrılma devre dışı. Yalnızca elle. Yalnızca dışarıdan.
+
+9
+00:00:40,766 --> 00:00:44,183
+Mürettebatı kaybettik. Sorumlusu da Clark Hale.
+
+10
+00:00:44,233 --> 00:00:48,420
+Direktör Cole? Hâlâ sinyal alıyoruz. Yukarıda biri yaşıyor.
+
+11
+00:00:49,270 --> 00:00:50,993
+Hayır. Kimse yok.
+
