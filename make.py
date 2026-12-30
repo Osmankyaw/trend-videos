@@ -115,9 +115,9 @@ def frame(i,T,t):
     rk,ti,sub,ac,_,v=S[i];st,en,caps=T[i]
     if i not in _b:_b[i]=bgimg(ac)
     im=_b[i].copy();d=ImageDraw.Draw(im);e=ease(t/.7);dx=int((1-e)*-80);a=min(1,t/.4)
-    if rk:
-        d.text((120+dx,150),f"#{rk}",font=f(260,"ExtraBold"),fill=mix(ac,a))
-        L=wrap(d,ti,f(96,"ExtraBold"),800);y=490
+    if rk or v[0]!="intro":
+        if rk:d.text((120+dx,150),f"#{rk}",font=f(260,"ExtraBold"),fill=mix(ac,a))
+        L=wrap(d,ti,f(96,"ExtraBold"),800);y=490 if rk else 300
         for l in L:d.text((120+dx,y),l,font=f(96,"ExtraBold"),fill=mix(WH,a));y+=108
         d.text((120+dx,y+20),sub,font=f(42,"Medium"),fill=mix(MU,ease((t-.4)/.6)))
         visual(d,v,ac,t)
@@ -166,5 +166,5 @@ if __name__=="__main__":
         im.resize((1280,720)).save(OUT+"thumbnail.png")
         L=[]
         for i,((a,b,c),q) in enumerate(zip(json.load(open(SP+"t.json")),S)):
-            L.append(f"{int(a)//60}:{int(a)%60:02} "+(f"#{q[0]} {q[1]}" if q[0] else ("Intro" if i==0 else "Your turn")))
+            L.append(f"{int(a)//60}:{int(a)%60:02} "+(f"#{q[0]} {q[1]}" if q[0] else ("Intro" if i==0 else "Your turn" if i==len(S)-1 else q[1])))
         p=OUT+"description.txt";x=open(p).read().replace("@@CHAPTERS@@","\n".join(L));open(p,"w").write(x);print(x)
