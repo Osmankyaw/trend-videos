@@ -109,7 +109,7 @@ def visual(d,v,ac,t):
         d.text((cx,230),v[5],font=f(38,"Medium"),fill=mix(MU,a),anchor="mm")
         for x,n,s,c in((cx-210,v[1],v[2],ac),(cx+210,v[3],v[4],WH)):
             d.text((x,320),n,font=f(56),fill=mix(WH,a),anchor="mm")
-            d.text((x,520),s,font=f(280,"ExtraBold"),fill=mix(c,p),anchor="mm")
+            d.text((x,520),s,font=fit(d,max(v[2],v[4],key=len),280,340),fill=mix(c,p),anchor="mm")
         d.line((cx-28,520,cx+28,520),fill=mix(MU,a),width=10)
 def frame(i,T,t):
     rk,ti,sub,ac,_,v=S[i];st,en,caps=T[i]
