@@ -26,3 +26,7 @@ Visuals: `facts` (list of up to 4 short lines), `stats`, `bars` (up to 3), `time
 - Neutral on politics. Respectful on deaths; no cause of death unless essential.
 - Say "trending", not "most searched". No copyrighted images, clips or music.
 - Do not repeat a topic from the last 7 days unless there is real news. The 16:00 top 5 may mention one topic from earlier the same day, with new information.
+
+## Shorts
+
+`shorts/<folder>/content.py` sets `VERTICAL=True` and reuses scenes from `videos/<folder>/content.py`; run the same `make.py` steps (no thumbnail, no chapters). Keep them under 60 seconds and leave out anything out of date. First line of `description.txt` is the title.

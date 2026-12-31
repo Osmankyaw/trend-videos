@@ -5,10 +5,12 @@ from PIL import Image,ImageDraw,ImageFont
 import os
 HERE=os.path.dirname(os.path.abspath(__file__))
 OUT=os.path.abspath(sys.argv[1])+"/";sys.path.insert(0,OUT)
+import content
 from content import S,THUMB
+VERT=getattr(content,"VERTICAL",False)  # True: 1080x1920 YouTube Short
 SP=OUT+".work/";MODELS=HERE+"/.models/"
 os.makedirs(SP,exist_ok=True)
-W,H,FPS=1920,1080,30
+W,H,FPS=(1080,1920,30) if VERT else (1920,1080,30)
 SR=24000
 def tts():
     import sherpa_onnx as s
@@ -42,7 +44,7 @@ def ease(x):x=min(1,max(0,x));return 1-(1-x)**3
 BG=(14,17,28);WH=(245,246,250);MU=(160,167,186)
 def mix(c,a,b=BG):return tuple(int(b[i]+(c[i]-b[i])*a) for i in range(3))
 def bgimg(ac):
-    y,x=np.mgrid[0:H,0:W];g=np.exp(-(((x-1500)/900)**2+((y-250)/700)**2))[...,None]*.2
+    y,x=np.mgrid[0:H,0:W];gx,gy=(800,350) if VERT else (1500,250);g=np.exp(-(((x-gx)/900)**2+((y-gy)/700)**2))[...,None]*.2
     return Image.fromarray((np.array(BG)*(1-g)+np.array(ac)*g).astype('uint8'))
 _b={}
 def wrap(d,t,ft,w):
@@ -111,7 +113,33 @@ def visual(d,v,ac,t):
             d.text((x,320),n,font=f(56),fill=mix(WH,a),anchor="mm")
             d.text((x,520),s,font=fit(d,max(v[2],v[4],key=len),280,340),fill=mix(c,p),anchor="mm")
         d.line((cx-28,520,cx+28,520),fill=mix(MU,a),width=10)
+def vframe(i,T,t):
+    # Short layout: text on top, visual in the middle, captions above the YouTube buttons
+    rk,ti,sub,ac,_,v=S[i];st,en,caps=T[i]
+    if i not in _b:_b[i]=bgimg(ac)
+    im=_b[i].copy();d=ImageDraw.Draw(im);e=ease(t/.7);dx=int((1-e)*-80);a=min(1,t/.4);intro=v[0]=="intro"
+    y=560 if intro else 170
+    if rk:d.text((70+dx,y),f"#{rk}",font=f(210,"ExtraBold"),fill=mix(ac,a));y+=260
+    sz=128 if intro else 92
+    for l in wrap(d,ti,f(sz,"ExtraBold"),900):d.text((70+dx,y),l,font=f(sz,"ExtraBold"),fill=mix(WH,a));y+=int(sz*1.13)
+    if intro:d.rectangle((70,y+25,70+int(300*e),y+37),fill=ac);y+=50
+    for l in wrap(d,sub,f(46,"Medium"),900):d.text((70+dx,y+20),l,font=f(46,"Medium"),fill=mix(ac if intro else MU,ease((t-.4)/.6)));y+=58
+    if not intro:
+        # visual() draws in landscape coordinates: draw there on matching background, then place it
+        box=(975,180,1835,790);w,h=950,674;px,py=65,max(760,y+70)
+        lay=Image.new("RGB",(1920,1080),BG);lay.paste(_b[i].crop((px,py,px+w,py+h)).resize((box[2]-box[0],box[3]-box[1])),box[:2])
+        visual(ImageDraw.Draw(lay),v,ac,t);im.paste(lay.crop(box).resize((w,h),Image.LANCZOS),(px,py))
+    g=st+t
+    for s,q,c in caps:
+        if s-.1<=g<q+.25:
+            L=wrap(d,c,f(52),880);yy=1590-len(L)*33
+            for l in L:d.text((W//2,yy),l,font=f(52),fill=WH,anchor="mm");yy+=66
+    d.rectangle((0,0,int(W*g/T[-1][1]),12),fill=ac)
+    fd=min(1,(en-g)/.25)
+    if fd<1:im=Image.blend(Image.new("RGB",(W,H),BG),im,max(0,fd))
+    return im
 def frame(i,T,t):
+    if VERT:return vframe(i,T,t)
     rk,ti,sub,ac,_,v=S[i];st,en,caps=T[i]
     if i not in _b:_b[i]=bgimg(ac)
     im=_b[i].copy();d=ImageDraw.Draw(im);e=ease(t/.7);dx=int((1-e)*-80);a=min(1,t/.4)
@@ -145,8 +173,8 @@ def seg(i):
 if __name__=="__main__":
     if "tts" in sys.argv:tts()
     if "stills" in sys.argv:
-        T=json.load(open(SP+"t.json"));sh=Image.new("RGB",(1920,360*math.ceil(len(S)/3)))
-        for i in range(len(S)):sh.paste(frame(i,T,T[i][1]-T[i][0]-1.0).resize((640,360)),((i%3)*640,(i//3)*360))
+        T=json.load(open(SP+"t.json"));cw,cx=(360,640) if VERT else (640,360);n=len(S) if VERT else 3;sh=Image.new("RGB",(cw*n,cx*math.ceil(len(S)/n)))
+        for i in range(len(S)):sh.paste(frame(i,T,T[i][1]-T[i][0]-1.0).resize((cw,cx)),((i%n)*cw,(i//n)*cx))
         sh.save(SP+"sheet.png")
     if "render" in sys.argv:
         with Pool(4) as p:p.map(seg,range(len(S)),chunksize=1)
@@ -160,6 +188,8 @@ if __name__=="__main__":
         for a,b,c in json.load(open(SP+"t.json")):
             q=r.create_stream();q.accept_waveform(sr,x[int(a*sr):int(b*sr)]);r.decode_stream(q);print(q.result.text)
     if "finish" in sys.argv:
+        T0=json.load(open(SP+"t.json"));print("duration",T0[-1][1])
+        if VERT:sys.exit()  # Shorts take their cover from a video frame
         im=bgimg((255,196,61));d=ImageDraw.Draw(im)
         for y,t,sz,c in zip((130,330,690),THUMB,(170,290,200),(WH,(255,196,61),WH)):
             d.text((100,y),t,font=fit(d,t,sz,1720),fill=c)
