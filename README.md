@@ -30,3 +30,14 @@ Visuals: `facts` (list of up to 4 short lines), `stats`, `bars` (up to 3), `time
 ## Shorts
 
 `shorts/<folder>/content.py` sets `VERTICAL=True` and reuses scenes from `videos/<folder>/content.py`; run the same `make.py` steps (no thumbnail, no chapters). Keep them under 60 seconds and leave out anything out of date. First line of `description.txt` is the title.
+
+## Stick-figure Shorts (YouTube: Unreal Minute, @unrealminute.0)
+
+One a day in `stick/YYYY-MM-DD/`: `scene.py`, `description.txt` (first line is the title), `video.mp4`. English narration, 25 to 50 seconds.
+
+Format: a "Who ...?" or "Same ..." challenge. Three traits (e.g. Motivation, Talent, Discipline) face the same test, two fail because of who they are, one wins, then "Which one are you?". White stick figures with colored heads and scarves, night scene, big Anton headline, live scoreboard.
+
+1. `bash setup.sh`
+2. Write a new `scene.py` (see `stick/2027-01-02/scene.py`; drawing, audio and render helpers are in `stick/engine.py`). New setting, traits and lesson every day; do not repeat one already on the channel or in `stick/`.
+3. `.venv/bin/python stick/engine.py stick/YYYY-MM-DD tts sheet check`, look at `.work/sheet.png` and read the transcript. Watch for feet sliding or sinking, figures leaving the frame, and text overlaps. Keep text between y=170 and y=1600.
+4. `... render`, then look at frames of `video.mp4` around every action.
